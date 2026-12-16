@@ -1,25 +1,55 @@
 
 const { db } = require("../models/db");
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 
+// ==========================================
+// FUNGSI VERIFIKASI PASSWORD
+// Mendukung bcrypt dan SHA-256
+// ==========================================
+
+async function verifyPassword(password, storedHash) {
+    // Jika hash menggunakan bcrypt
+    if (/^\$2[aby]\$/.test(storedHash)) {
+        return await bcrypt.compare(password, storedHash);
+    }
+
+    // Jika hash menggunakan SHA-256
+    if (/^[a-f0-9]{64}$/i.test(storedHash)) {
+        const inputHash = crypto
+            .createHash("sha256")
+            .update(password)
+            .digest("hex");
+
+        const inputBuffer = Buffer.from(inputHash, "hex");
+        const storedBuffer = Buffer.from(storedHash, "hex");
+
+        return crypto.timingSafeEqual(inputBuffer, storedBuffer);
+    }
+
+    return false;
+}
+
+// ==========================================
 // LOGIN
+// POST /auth/login
+// ==========================================
+
 exports.login = async (req, res) => {
     try {
-        const { username, no_hp, password } = req.body;
-        const identity = username || no_hp;
+        const { username, password } = req.body;
 
-        if (!identity || !password) {
+        if (!username || !password) {
             return res.status(400).json({
                 success: false,
-                message: "Username/nomor HP dan password wajib diisi"
+                message: "Username dan password wajib diisi"
             });
         }
 
-        // Cari akun pada tabel pengguna
         const [users] = await db.query(
-            "SELECT * FROM pengguna WHERE username = ? OR no_hp = ? LIMIT 1",
-            [identity, identity]
+            "SELECT * FROM pengguna WHERE username = ? LIMIT 1",
+            [username]
         );
 
         if (users.length === 0) {
@@ -31,7 +61,7 @@ exports.login = async (req, res) => {
 
         const user = users[0];
 
-        const validPassword = await bcrypt.compare(
+        const validPassword = await verifyPassword(
             password,
             user.password
         );
@@ -46,6 +76,7 @@ exports.login = async (req, res) => {
         const token = jwt.sign(
             {
                 id_pengguna: user.id_pengguna,
+                nama: user.nama,
                 username: user.username,
                 role: user.role
             },
@@ -55,28 +86,34 @@ exports.login = async (req, res) => {
             }
         );
 
-        res.json({
+        return res.status(200).json({
             success: true,
             message: "Login berhasil",
             access_token: token,
             profile: {
                 id_pengguna: user.id_pengguna,
+                nama: user.nama,
                 username: user.username,
                 role: user.role
             }
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Login error:", error);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Terjadi kesalahan pada server"
         });
     }
 };
 
+// ==========================================
 // LOGOUT
+// ==========================================
+
 exports.logout = async (req, res) => {
-    res.json({
+    return res.status(200).json({
         success: true,
         message: "Logout berhasil. Hapus token dari browser atau aplikasi."
     });

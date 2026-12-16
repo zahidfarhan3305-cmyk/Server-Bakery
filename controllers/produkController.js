@@ -1,17 +1,59 @@
 
+
 const { db } = require("../models/db");
 
-// GET semua produk
-exports.getProduk = async (req, res) => {
+// ==========================================
+// VALIDASI DATA
+// ==========================================
+
+function validasiProduk(data) {
+    const { id_kategori, nama_produk, harga, stok, deskripsi } = data;
+
+    if (!Number.isInteger(Number(id_kategori)) || Number(id_kategori) <= 0) {
+        return "ID kategori harus berupa angka positif.";
+    }
+
+    if (!nama_produk || typeof nama_produk !== "string" || !nama_produk.trim()) {
+        return "Nama produk wajib diisi.";
+    }
+
+    if (nama_produk.trim().length > 150) {
+        return "Nama produk maksimal 150 karakter.";
+    }
+
+    if (harga === undefined || harga === "" || !Number.isFinite(Number(harga)) || Number(harga) < 0) {
+        return "Harga harus berupa angka dan tidak boleh negatif.";
+    }
+
+    if (stok === undefined || !Number.isInteger(Number(stok)) || Number(stok) < 0) {
+        return "Stok harus berupa bilangan bulat dan tidak boleh negatif.";
+    }
+
+    return null;
+}
+
+// ==========================================
+// GET: MENAMPILKAN SEMUA PRODUK
+// GET /produk
+// ==========================================
+
+async function getAllProduk(req, res) {
     try {
         const { id_kategori, search } = req.query;
 
         let sql = `
-            SELECT p.*, k.nama_kategori
+            SELECT
+                p.id_produk,
+                p.id_kategori,
+                p.nama_produk,
+                p.harga,
+                p.stok,
+                p.deskripsi,
+                k.nama_kategori AS kategori
             FROM produk p
             LEFT JOIN kategori k
-            ON p.id_kategori = k.id_kategori
-            WHERE 1=1
+                ON p.id_kategori = k.id_kategori
+            WHERE 1 = 1
         `;
 
         const params = [];
@@ -26,50 +68,98 @@ exports.getProduk = async (req, res) => {
             params.push(`%${search}%`);
         }
 
-        const [rows] = await db.query(sql, params);
+        sql += " ORDER BY p.id_produk DESC";
 
-        res.json({
+        const [produk] = await db.query(sql, params);
+
+        return res.status(200).json({
             success: true,
-            data: rows
+            message: "Data produk berhasil ditampilkan.",
+            total: produk.length,
+            data: produk
         });
+
     } catch (error) {
-        res.status(500).json({
+        console.error("Get produk:", error.message);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Gagal mengambil data produk."
         });
     }
-};
+}
 
-// GET produk berdasarkan ID
-exports.getProdukById = async (req, res) => {
+// ==========================================
+// GET: MENAMPILKAN PRODUK BERDASARKAN ID
+// GET /produk/:id_produk
+// ==========================================
+
+async function getProdukById(req, res) {
     try {
-        const [rows] = await db.query(
-            `SELECT * FROM produk WHERE id_produk = ?`,
-            [req.params.id]
-        );
+        const id_produk = Number(req.params.id_produk);
 
-        if (rows.length === 0) {
-            return res.status(404).json({
+        if (!Number.isInteger(id_produk) || id_produk <= 0) {
+            return res.status(400).json({
                 success: false,
-                message: "Produk tidak ditemukan"
+                message: "ID produk tidak valid."
             });
         }
 
-        res.json({
+        const [produk] = await db.query(
+            `SELECT
+                p.id_produk,
+                p.id_kategori,
+                p.nama_produk,
+                p.harga,
+                p.stok,
+                p.deskripsi,
+                k.nama_kategori AS kategori
+             FROM produk p
+             LEFT JOIN kategori k
+                ON p.id_kategori = k.id_kategori
+             WHERE p.id_produk = ?`,
+            [id_produk]
+        );
+
+        if (produk.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Produk tidak ditemukan."
+            });
+        }
+
+        return res.status(200).json({
             success: true,
-            data: rows[0]
+            message: "Detail produk berhasil ditampilkan.",
+            data: produk[0]
         });
+
     } catch (error) {
-        res.status(500).json({
+        console.error("Get produk by ID:", error.message);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Gagal mengambil detail produk."
         });
     }
-};
+}
 
-// POST tambah produk
-exports.createProduk = async (req, res) => {
+// ==========================================
+// POST: MENAMBAHKAN PRODUK
+// POST /produk
+// ==========================================
+
+async function createProduk(req, res) {
     try {
+        const errorValidasi = validasiProduk(req.body);
+
+        if (errorValidasi) {
+            return res.status(400).json({
+                success: false,
+                message: errorValidasi
+            });
+        }
+
         const {
             id_kategori,
             nama_produk,
@@ -78,42 +168,79 @@ exports.createProduk = async (req, res) => {
             deskripsi
         } = req.body;
 
-        if (!nama_produk || harga === undefined || stok === undefined) {
-            return res.status(400).json({
+        const [kategori] = await db.query(
+            "SELECT id_kategori FROM kategori WHERE id_kategori = ?",
+            [id_kategori]
+        );
+
+        if (kategori.length === 0) {
+            return res.status(404).json({
                 success: false,
-                message: "Nama produk, harga, dan stok wajib diisi"
+                message: "Kategori tidak ditemukan."
             });
         }
 
         const [result] = await db.query(
             `INSERT INTO produk
-            (id_kategori, nama_produk, harga, stok, deskripsi)
-            VALUES (?, ?, ?, ?, ?)`,
+                (id_kategori, nama_produk, harga, stok, deskripsi)
+             VALUES (?, ?, ?, ?, ?)`,
             [
-                id_kategori || null,
-                nama_produk,
-                harga,
-                stok,
+                Number(id_kategori),
+                nama_produk.trim(),
+                Number(harga),
+                Number(stok),
                 deskripsi || null
             ]
         );
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
-            message: "Produk berhasil ditambahkan",
-            id_produk: result.insertId
+            message: "Produk berhasil ditambahkan.",
+            data: {
+                id_produk: result.insertId,
+                id_kategori: Number(id_kategori),
+                nama_produk: nama_produk.trim(),
+                harga: Number(harga),
+                stok: Number(stok),
+                deskripsi: deskripsi || null
+            }
         });
+
     } catch (error) {
-        res.status(500).json({
+        console.error("Create produk:", error.message);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Gagal menambahkan produk."
         });
     }
-};
+}
 
-// PUT ubah produk
-exports.updateProduk = async (req, res) => {
+// ==========================================
+// PUT: MEMPERBARUI PRODUK
+// PUT /produk/:id_produk
+// ==========================================
+
+async function updateProduk(req, res) {
     try {
+        const id_produk = Number(req.params.id_produk);
+
+        if (!Number.isInteger(id_produk) || id_produk <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "ID produk tidak valid."
+            });
+        }
+
+        const errorValidasi = validasiProduk(req.body);
+
+        if (errorValidasi) {
+            return res.status(400).json({
+                success: false,
+                message: errorValidasi
+            });
+        }
+
         const {
             id_kategori,
             nama_produk,
@@ -122,119 +249,217 @@ exports.updateProduk = async (req, res) => {
             deskripsi
         } = req.body;
 
-        const [result] = await db.query(
-            `UPDATE produk
-            SET id_kategori = ?,
-                nama_produk = ?,
-                harga = ?,
-                stok = ?,
-                deskripsi = ?
-            WHERE id_produk = ?`,
-            [
-                id_kategori || null,
-                nama_produk,
-                harga,
-                stok,
-                deskripsi || null,
-                req.params.id
-            ]
+        const [produk] = await db.query(
+            "SELECT id_produk FROM produk WHERE id_produk = ?",
+            [id_produk]
         );
 
-        if (result.affectedRows === 0) {
+        if (produk.length === 0) {
             return res.status(404).json({
                 success: false,
-                message: "Produk tidak ditemukan"
+                message: "Produk tidak ditemukan."
             });
         }
 
-        res.json({
+        const [kategori] = await db.query(
+            "SELECT id_kategori FROM kategori WHERE id_kategori = ?",
+            [id_kategori]
+        );
+
+        if (kategori.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Kategori tidak ditemukan."
+            });
+        }
+
+        await db.query(
+            `UPDATE produk
+             SET id_kategori = ?,
+                 nama_produk = ?,
+                 harga = ?,
+                 stok = ?,
+                 deskripsi = ?
+             WHERE id_produk = ?`,
+            [
+                Number(id_kategori),
+                nama_produk.trim(),
+                Number(harga),
+                Number(stok),
+                deskripsi || null,
+                id_produk
+            ]
+        );
+
+        return res.status(200).json({
             success: true,
-            message: "Produk berhasil diperbarui"
+            message: "Produk berhasil diperbarui."
         });
+
     } catch (error) {
-        res.status(500).json({
+        console.error("Update produk:", error.message);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Gagal memperbarui produk."
         });
     }
-};
+}
 
-// PATCH ubah stok
-exports.updateStok = async (req, res) => {
+// ==========================================
+// PATCH: MEMPERBARUI STOK PRODUK
+// PATCH /produk/:id_produk/stok
+// ==========================================
+
+async function updateStok(req, res) {
     try {
+        const id_produk = Number(req.params.id_produk);
         const { stok, perubahan_stok } = req.body;
+
+        if (!Number.isInteger(id_produk) || id_produk <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "ID produk tidak valid."
+            });
+        }
 
         if (stok === undefined && perubahan_stok === undefined) {
             return res.status(400).json({
                 success: false,
-                message: "Masukkan stok atau perubahan_stok"
+                message: "Isi stok atau perubahan_stok."
             });
         }
-
-        let sql;
-        let params;
 
         if (stok !== undefined) {
-            sql = "UPDATE produk SET stok = ? WHERE id_produk = ?";
-            params = [stok, req.params.id];
-        } else {
-            sql = `
-                UPDATE produk
-                SET stok = stok + ?
-                WHERE id_produk = ?
-                AND stok + ? >= 0
-            `;
-            params = [
-                perubahan_stok,
-                req.params.id,
-                perubahan_stok
-            ];
+            if (!Number.isInteger(Number(stok)) || Number(stok) < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Stok harus berupa bilangan bulat dan tidak negatif."
+                });
+            }
         }
 
-        const [result] = await db.query(sql, params);
-
-        if (result.affectedRows === 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Produk tidak ditemukan atau stok tidak mencukupi"
-            });
+        if (perubahan_stok !== undefined) {
+            if (!Number.isInteger(Number(perubahan_stok))) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Perubahan stok harus berupa bilangan bulat."
+                });
+            }
         }
 
-        res.json({
-            success: true,
-            message: "Stok berhasil diperbarui"
-        });
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: error.message
-        });
-    }
-};
-
-// DELETE produk
-exports.deleteProduk = async (req, res) => {
-    try {
-        const [result] = await db.query(
-            "DELETE FROM produk WHERE id_produk = ?",
-            [req.params.id]
+        const [produk] = await db.query(
+            "SELECT stok FROM produk WHERE id_produk = ?",
+            [id_produk]
         );
 
-        if (result.affectedRows === 0) {
+        if (produk.length === 0) {
             return res.status(404).json({
                 success: false,
-                message: "Produk tidak ditemukan"
+                message: "Produk tidak ditemukan."
             });
         }
 
-        res.json({
+        if (stok !== undefined) {
+            await db.query(
+                "UPDATE produk SET stok = ? WHERE id_produk = ?",
+                [Number(stok), id_produk]
+            );
+        } else {
+            const stokBaru = Number(produk[0].stok) + Number(perubahan_stok);
+
+            if (stokBaru < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Stok tidak boleh menjadi negatif."
+                });
+            }
+
+            await db.query(
+                "UPDATE produk SET stok = stok + ? WHERE id_produk = ?",
+                [Number(perubahan_stok), id_produk]
+            );
+        }
+
+        return res.status(200).json({
             success: true,
-            message: "Produk berhasil dihapus"
+            message: "Stok produk berhasil diperbarui."
         });
+
     } catch (error) {
-        res.status(500).json({
+        console.error("Update stok:", error.message);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Gagal memperbarui stok produk."
         });
     }
+}
+
+// ==========================================
+// DELETE: MENGHAPUS PRODUK
+// DELETE /produk/:id_produk
+// ==========================================
+
+async function deleteProduk(req, res) {
+    try {
+        const id_produk = Number(req.params.id_produk);
+
+        if (!Number.isInteger(id_produk) || id_produk <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "ID produk tidak valid."
+            });
+        }
+
+        const [produk] = await db.query(
+            "SELECT id_produk FROM produk WHERE id_produk = ?",
+            [id_produk]
+        );
+
+        if (produk.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Produk tidak ditemukan."
+            });
+        }
+
+        await db.query(
+            "DELETE FROM produk WHERE id_produk = ?",
+            [id_produk]
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Produk berhasil dihapus."
+        });
+
+    } catch (error) {
+        console.error("Delete produk:", error.message);
+
+        if (error.code === "ER_ROW_IS_REFERENCED_2") {
+            return res.status(409).json({
+                success: false,
+                message: "Produk tidak dapat dihapus karena sudah digunakan dalam transaksi."
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Gagal menghapus produk."
+        });
+    }
+}
+
+// ==========================================
+// EXPORT CONTROLLER
+// ==========================================
+
+module.exports = {
+    getAllProduk,
+    getProdukById,
+    createProduk,
+    updateProduk,
+    updateStok,
+    deleteProduk
 };

@@ -6,445 +6,502 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bakery Management System</title>
 
-    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
 
-    <aside class="sidebar">
-        <div class="brand">
-            <div class="brand-icon">🥐</div>
-            <div>
-                <h2>Bakery</h2>
-                <span>Management System</span>
-            </div>
-        </div>
+    <!-- HALAMAN LOGIN -->
+    <section class="login-screen" id="loginScreen">
+        <div class="login-card">
 
-        <nav>
-            <button class="nav-link active" data-page="dashboard">
-                <span>▦</span> Dashboard
-            </button>
-
-            <button class="nav-link" data-page="produk">
-                <span>🍞</span> Produk
-            </button>
-
-            <button class="nav-link" data-page="kategori">
-                <span>▤</span> Kategori
-            </button>
-
-            <button class="nav-link" data-page="pelanggan">
-                <span>♙</span> Pelanggan
-            </button>
-
-            <button class="nav-link" data-page="pesanan">
-                <span>🛒</span> Pesanan
-            </button>
-
-            <button class="nav-link" data-page="pembayaran">
-                <span>💳</span> Pembayaran
-            </button>
-
-            <button class="nav-link" data-page="laporan">
-                <span>▥</span> Laporan
-            </button>
-        </nav>
-
-        <div class="sidebar-footer">
-            <span class="status-dot"></span>
-            Sistem terhubung
-        </div>
-    </aside>
-
-    <main class="main-content">
-
-        <header class="topbar">
-            <div>
-                <h1 id="page-title">Dashboard</h1>
-                <p>Selamat datang di Bakery Management System</p>
-            </div>
-
-            <div class="user-profile">
-                <div class="avatar">A</div>
+            <div class="brand brand-login">
+                <div class="brand-mark">B</div>
                 <div>
-                    <strong>Administrator</strong>
-                    <small>Admin</small>
+                    <h1>BAKERY</h1>
+                    <p>MANAGEMENT SYSTEM</p>
                 </div>
             </div>
-        </header>
 
-        <!-- DASHBOARD -->
-        <section id="dashboard" class="page active">
+            <h2>Selamat Datang</h2>
+            <p class="muted">Silakan login untuk mengakses sistem.</p>
 
-            <div class="welcome">
+            <form id="loginForm">
+                <label for="loginUsername">Username</label>
+                <input
+                    type="text"
+                    id="loginUsername"
+                    name="username"
+                    placeholder="Masukkan username"
+                    autocomplete="username"
+                    required
+                >
+
+                <label for="loginPassword">Password</label>
+                <input
+                    type="password"
+                    id="loginPassword"
+                    name="password"
+                    placeholder="Masukkan password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <p id="loginError" class="form-error" role="alert"></p>
+
+                <button
+                    type="submit"
+                    id="loginButton"
+                    class="btn btn-primary btn-full"
+                >
+                    Masuk
+                </button>
+            </form>
+        </div>
+    </section>
+
+
+    <!-- APLIKASI UTAMA -->
+    <div class="app-shell" id="appShell" hidden>
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="brand sidebar-brand">
+                <div class="brand-mark">B</div>
                 <div>
-                    <h2>Kelola Bakery Lebih Mudah</h2>
-                    <p>Pantau produk, pelanggan, dan transaksi penjualan.</p>
+                    <h1>BAKERY</h1>
+                    <p>MANAGEMENT SYSTEM</p>
                 </div>
-                <div class="welcome-icon">🥖</div>
             </div>
 
-            <div class="stats-grid">
-
-                <div class="stat-card">
-                    <span>Total Produk</span>
-                    <h2 id="total-produk">0</h2>
-                    <small>Produk terdaftar</small>
+            <!-- PROFIL PENGGUNA -->
+            <div class="profile">
+                <div class="avatar" id="userAvatar">U</div>
+                <div class="profile-copy">
+                    <strong id="userName">Pengguna</strong>
+                    <span id="userRole">Pengguna</span>
                 </div>
-
-                <div class="stat-card">
-                    <span>Total Kategori</span>
-                    <h2 id="total-kategori">0</h2>
-                    <small>Kategori produk</small>
-                </div>
-
-                <div class="stat-card">
-                    <span>Total Pelanggan</span>
-                    <h2 id="total-pelanggan">0</h2>
-                    <small>Pelanggan terdaftar</small>
-                </div>
-
-                <div class="stat-card">
-                    <span>Stok Produk</span>
-                    <h2 id="total-stok">0</h2>
-                    <small>Total unit tersedia</small>
-                </div>
-
             </div>
 
-            <div class="panel">
-                <div class="panel-heading">
+            <p class="nav-caption">MENU UTAMA</p>
+
+            <!-- NAVIGASI -->
+            <nav class="navigation">
+
+                <button class="nav-link active" data-page="dashboard" type="button">
+                    <span>▦</span> Dashboard
+                </button>
+
+                <button class="nav-link" data-page="produk" type="button">
+                    <span>▣</span> Produk
+                </button>
+
+                <button class="nav-link" data-page="kategori" type="button">
+                    <span>▤</span> Kategori
+                </button>
+
+                <button class="nav-link" data-page="pelanggan" type="button">
+                    <span>♙</span> Pelanggan
+                </button>
+
+                <button class="nav-link" data-page="pesanan" type="button">
+                    <span>▧</span> Pesanan
+                </button>
+
+                <button class="nav-link" data-page="pembayaran" type="button">
+                    <span>◇</span> Pembayaran
+                </button>
+
+                <button class="nav-link" data-page="laporan" type="button">
+                    <span>▥</span> Laporan
+                </button>
+
+            </nav>
+
+            <!-- LOGOUT -->
+            <div class="sidebar-bottom">
+                <button
+                    class="nav-link logout-link"
+                    id="logoutButton"
+                    type="button"
+                >
+                    <span>↪</span> Keluar
+                </button>
+
+                <small>Bakery Management System</small>
+            </div>
+
+        </aside>
+
+
+        <!-- KONTEN UTAMA -->
+        <main class="main-content">
+
+            <!-- HEADER -->
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">SISTEM INFORMASI PENJUALAN</p>
+                    <h2 id="pageTitle">Dashboard</h2>
+                </div>
+
+                <div class="topbar-date" id="todayLabel"></div>
+            </header>
+
+
+            <!-- DASHBOARD -->
+            <section class="page active" id="page-dashboard">
+
+                <div class="welcome-banner">
                     <div>
-                        <h3>Produk Terbaru</h3>
-                        <p>Daftar produk dari database</p>
+                        <p class="banner-kicker">BAKERY MANAGEMENT SYSTEM</p>
+
+                        <h2>
+                            Kelola Bisnis Bakery
+                            <br>
+                            Lebih Mudah.
+                        </h2>
+
+                        <p>
+                            Pantau produk dan aktivitas penjualan
+                            dalam satu tempat.
+                        </p>
                     </div>
 
-                    <button class="primary-btn" onclick="showPage('produk')">
-                        Lihat Produk
-                    </button>
+                    <div class="banner-art">🥐</div>
                 </div>
 
-                <div class="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Nama Produk</th>
-                                <th>Kategori</th>
-                                <th>Harga</th>
-                                <th>Stok</th>
-                            </tr>
-                        </thead>
 
-                        <tbody id="dashboard-produk">
-                            <tr>
-                                <td colspan="5">Memuat data...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-        </section>
-
-        <!-- PRODUK -->
-        <section id="produk" class="page">
-
-            <div class="panel">
-
-                <div class="panel-heading">
+                <!-- STATISTIK -->
+                <div class="section-heading">
                     <div>
-                        <h3>Manajemen Produk</h3>
-                        <p>Kelola seluruh produk bakery</p>
+                        <h3>Ringkasan</h3>
+                        <p>Ikhtisar data produk saat ini.</p>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+
+                    <article class="stat-card">
+                        <span class="stat-icon">▣</span>
+                        <div>
+                            <p>Total Produk</p>
+                            <strong id="statProduk">0</strong>
+                        </div>
+                    </article>
+
+                    <article class="stat-card">
+                        <span class="stat-icon">▤</span>
+                        <div>
+                            <p>Total Kategori</p>
+                            <strong id="statKategori">0</strong>
+                        </div>
+                    </article>
+
+                    <article class="stat-card">
+                        <span class="stat-icon">▦</span>
+                        <div>
+                            <p>Total Stok</p>
+                            <strong id="statStok">0</strong>
+                        </div>
+                    </article>
+
+                    <article class="stat-card">
+                        <span class="stat-icon warning">!</span>
+                        <div>
+                            <p>Stok Menipis</p>
+                            <strong id="statMenipis">0</strong>
+                        </div>
+                    </article>
+
+                </div>
+
+
+                <!-- TABEL PRODUK TERBARU -->
+                <section class="panel">
+
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Produk Terbaru</h3>
+                            <p>Data produk dari database.</p>
+                        </div>
+
+                        <button
+                            class="btn btn-outline"
+                            data-go="produk"
+                            type="button"
+                        >
+                            Lihat Produk
+                        </button>
                     </div>
 
-                    <button class="primary-btn" onclick="openProductModal()">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nama Produk</th>
+                                    <th>Kategori</th>
+                                    <th>Harga</th>
+                                    <th>Stok</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="dashboardProduk">
+                                <tr>
+                                    <td colspan="4" class="empty-state">
+                                        Memuat data...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                </section>
+
+            </section>
+
+
+            <!-- PRODUK -->
+            <section class="page" id="page-produk">
+
+                <div class="section-heading product-heading">
+                    <div>
+                        <h3>Data Produk</h3>
+                        <p>Kelola data produk bakery.</p>
+                    </div>
+
+                    <button
+                        class="btn btn-primary"
+                        id="btnTambahProduk"
+                        type="button"
+                    >
                         + Tambah Produk
                     </button>
                 </div>
 
-                <div class="toolbar">
-                    <input
-                        type="text"
-                        id="search-produk"
-                        placeholder="Cari nama produk..."
-                    >
+                <section class="panel">
 
-                    <button class="secondary-btn" onclick="loadProduk()">
-                        Refresh
-                    </button>
-                </div>
+                    <div class="toolbar">
+                        <input
+                            type="search"
+                            id="searchProduk"
+                            placeholder="Cari nama produk..."
+                        >
 
-                <div class="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Nama Produk</th>
-                                <th>Kategori</th>
-                                <th>Harga</th>
-                                <th>Stok</th>
-                                <th>Aksi</th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="produk-table">
-                            <tr>
-                                <td colspan="6">Memuat data...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-            </div>
-        </section>
-
-        <!-- KATEGORI -->
-        <section id="kategori" class="page">
-            <div class="panel">
-                <div class="panel-heading">
-                    <div>
-                        <h3>Manajemen Kategori</h3>
-                        <p>Daftar kategori produk bakery</p>
-                    </div>
-                </div>
-
-                <form id="kategori-form" class="inline-form">
-                    <input
-                        type="text"
-                        id="nama-kategori"
-                        placeholder="Masukkan nama kategori"
-                        required
-                    >
-                    <button type="submit" class="primary-btn">
-                        Tambah Kategori
-                    </button>
-                </form>
-
-                <div class="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID Kategori</th>
-                                <th>Nama Kategori</th>
-                            </tr>
-                        </thead>
-                        <tbody id="kategori-table">
-                            <tr>
-                                <td colspan="2">Memuat data...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- PELANGGAN -->
-        <section id="pelanggan" class="page">
-            <div class="panel">
-                <div class="panel-heading">
-                    <div>
-                        <h3>Data Pelanggan</h3>
-                        <p>Daftar pelanggan yang terdaftar</p>
-                    </div>
-                </div>
-
-                <div class="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Nama</th>
-                                <th>Nomor HP</th>
-                                <th>Alamat</th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="pelanggan-table">
-                            <tr>
-                                <td colspan="4">Memuat data...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- PESANAN -->
-        <section id="pesanan" class="page">
-            <div class="panel">
-                <div class="panel-heading">
-                    <div>
-                        <h3>Data Pesanan</h3>
-                        <p>Daftar transaksi pemesanan</p>
-                    </div>
-                    <button class="secondary-btn" onclick="loadPesanan()">
-                        Refresh
-                    </button>
-                </div>
-
-                <div class="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>ID Pesanan</th>
-                                <th>ID Pelanggan</th>
-                                <th>Tanggal</th>
-                                <th>Total Harga</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="pesanan-table">
-                            <tr>
-                                <td colspan="5">Memuat data...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- PEMBAYARAN -->
-        <section id="pembayaran" class="page">
-            <div class="panel">
-                <div class="panel-heading">
-                    <div>
-                        <h3>Pembayaran</h3>
-                        <p>Catat pembayaran pesanan</p>
-                    </div>
-                </div>
-
-                <form id="pembayaran-form" class="form-grid">
-
-                    <label>
-                        ID Pesanan
-                        <input type="number" id="bayar-id-pesanan" required>
-                    </label>
-
-                    <label>
-                        Metode Pembayaran
-                        <select id="metode-pembayaran" required>
-                            <option value="">Pilih metode</option>
-                            <option value="Tunai">Tunai</option>
-                            <option value="Transfer">Transfer</option>
-                            <option value="QRIS">QRIS</option>
+                        <select id="filterKategori">
+                            <option value="">Semua kategori</option>
                         </select>
-                    </label>
 
-                    <label>
-                        Jumlah Pembayaran
-                        <input type="number" id="jumlah-bayar" min="0" required>
-                    </label>
-
-                    <button type="submit" class="primary-btn">
-                        Simpan Pembayaran
-                    </button>
-
-                </form>
-            </div>
-        </section>
-
-        <!-- LAPORAN -->
-        <section id="laporan" class="page">
-            <div class="panel">
-                <div class="panel-heading">
-                    <div>
-                        <h3>Laporan Penjualan</h3>
-                        <p>Rekap penjualan berdasarkan tanggal</p>
+                        <button
+                            class="btn btn-outline"
+                            id="btnRefresh"
+                            type="button"
+                        >
+                            ↻ Muat Ulang
+                        </button>
                     </div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Nama Produk</th>
+                                    <th>Kategori</th>
+                                    <th>Harga</th>
+                                    <th>Stok</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="produkTable">
+                                <tr>
+                                    <td colspan="6" class="empty-state">
+                                        Memuat data...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                </section>
+
+            </section>
+
+
+            <!-- KATEGORI -->
+            <section class="page" id="page-kategori">
+                <div class="placeholder panel">
+                    <span>▤</span>
+                    <h3>Modul Kategori</h3>
+                    <p>Halaman pengelolaan kategori produk.</p>
                 </div>
+            </section>
 
-                <div class="toolbar">
-                    <input type="date" id="tanggal-mulai">
-                    <input type="date" id="tanggal-akhir">
 
-                    <button class="primary-btn" onclick="loadLaporan()">
-                        Tampilkan Laporan
-                    </button>
+            <!-- PELANGGAN -->
+            <section class="page" id="page-pelanggan">
+                <div class="placeholder panel">
+                    <span>♙</span>
+                    <h3>Modul Pelanggan</h3>
+                    <p>Halaman pengelolaan data pelanggan.</p>
                 </div>
+            </section>
 
-                <div class="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Tanggal</th>
-                                <th>Jumlah Transaksi</th>
-                                <th>Total Penjualan</th>
-                            </tr>
-                        </thead>
 
-                        <tbody id="laporan-table">
-                            <tr>
-                                <td colspan="3">Pilih rentang tanggal.</td>
-                            </tr>
-                        </tbody>
-                    </table>
+            <!-- PESANAN -->
+            <section class="page" id="page-pesanan">
+                <div class="placeholder panel">
+                    <span>▧</span>
+                    <h3>Modul Pesanan</h3>
+                    <p>Halaman pengelolaan pesanan pelanggan.</p>
                 </div>
-            </div>
-        </section>
+            </section>
 
-    </main>
 
-    <!-- MODAL PRODUK -->
-    <div id="product-modal" class="modal">
-        <div class="modal-content">
+            <!-- PEMBAYARAN -->
+            <section class="page" id="page-pembayaran">
+                <div class="placeholder panel">
+                    <span>◇</span>
+                    <h3>Modul Pembayaran</h3>
+                    <p>Halaman pengelolaan pembayaran.</p>
+                </div>
+            </section>
+
+
+            <!-- LAPORAN -->
+            <section class="page" id="page-laporan">
+                <div class="placeholder panel">
+                    <span>▥</span>
+                    <h3>Modul Laporan</h3>
+                    <p>Halaman laporan penjualan bakery.</p>
+                </div>
+            </section>
+
+        </main>
+
+    </div>
+
+
+    <!-- MODAL TAMBAH DAN EDIT PRODUK -->
+    <div class="modal-backdrop" id="produkModal" hidden>
+
+        <section
+            class="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modalTitle"
+        >
 
             <div class="modal-heading">
-                <h2 id="modal-title">Tambah Produk</h2>
-                <button type="button" class="close-btn" onclick="closeProductModal()">
+                <div>
+                    <p class="eyebrow">DATA MASTER</p>
+                    <h2 id="modalTitle">Tambah Produk</h2>
+                </div>
+
+                <button
+                    class="icon-button"
+                    id="btnCloseModal"
+                    type="button"
+                    aria-label="Tutup"
+                >
                     ×
                 </button>
             </div>
 
-            <form id="produk-form">
 
-                <input type="hidden" id="id-produk">
+            <form id="produkForm">
 
-                <label>
-                    Nama Produk
-                    <input type="text" id="nama-produk" required>
-                </label>
+                <input type="hidden" id="id_produk">
 
-                <label>
-                    Kategori
-                    <select id="id-kategori">
-                        <option value="">Pilih kategori</option>
-                    </select>
-                </label>
+                <label for="nama_produk">Nama Produk</label>
+                <input
+                    type="text"
+                    id="nama_produk"
+                    name="nama_produk"
+                    placeholder="Masukkan nama produk"
+                    required
+                >
 
-                <label>
-                    Harga
-                    <input type="number" id="harga-produk" min="0" required>
-                </label>
+                <label for="id_kategori">Kategori</label>
+                <select id="id_kategori" name="id_kategori">
+                    <option value="">Pilih kategori</option>
+                </select>
 
-                <label>
-                    Stok
-                    <input type="number" id="stok-produk" min="0" required>
-                </label>
+                <div class="form-grid">
 
-                <label>
-                    Deskripsi
-                    <textarea id="deskripsi-produk"></textarea>
-                </label>
+                    <div>
+                        <label for="harga">Harga (Rp)</label>
+                        <input
+                            type="number"
+                            id="harga"
+                            name="harga"
+                            min="0"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label for="stok">Stok</label>
+                        <input
+                            type="number"
+                            id="stok"
+                            name="stok"
+                            min="0"
+                            value="0"
+                        >
+                    </div>
+
+                </div>
+
+                <label for="deskripsi">Deskripsi</label>
+                <textarea
+                    id="deskripsi"
+                    name="deskripsi"
+                    rows="3"
+                    placeholder="Deskripsi produk (opsional)"
+                ></textarea>
 
                 <div class="modal-actions">
-                    <button type="button" class="secondary-btn" onclick="closeProductModal()">
+                    <button
+                        class="btn btn-outline"
+                        id="btnBatal"
+                        type="button"
+                    >
                         Batal
                     </button>
 
-                    <button type="submit" class="primary-btn">
+                    <button
+                        class="btn btn-primary"
+                        id="btnSimpan"
+                        type="submit"
+                    >
                         Simpan Produk
                     </button>
                 </div>
 
             </form>
-        </div>
+
+        </section>
+
     </div>
 
-    <div id="notification" class="notification"></div>
 
-    <script src="script.js"></script>
+    <!-- NOTIFIKASI -->
+    <div
+        class="toast"
+        id="toast"
+        role="status"
+        aria-live="polite"
+    ></div>
+
+
+    <!-- JAVASCRIPT -->
+    <script src="/script.js" defer></script>
 
 </body>
 </html>

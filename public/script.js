@@ -1,58 +1,259 @@
 
-const API = "/api";
+"use strict";
+
+// =====================================================
+// 1. KONFIGURASI API
+// =====================================================
+
+const API = {
+    produk: "/produk",
+    kategori: "/kategori",
+    pelanggan: "/pelanggan",
+    pesanan: "/pesanan",
+    pembayaran: "/pembayaran",
+    laporan: "/laporan/penjualan",
+    auth: "/auth"
+};
+
+
+// =====================================================
+// 2. STATE APLIKASI
+// =====================================================
+
+let accessToken = localStorage.getItem("access_token");
+
+let currentUser = null;
+
+try {
+    currentUser = JSON.parse(
+        localStorage.getItem("user_profile") || "null"
+    );
+} catch {
+    currentUser = null;
+}
 
 let produkData = [];
 let kategoriData = [];
 
-// FORMAT RUPIAH
+let currentPage = "dashboard";
+
+
+// =====================================================
+// 3. HELPER
+// =====================================================
+
+const $ = (id) => document.getElementById(id);
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entities[char];
+    });
+}
+
 function formatRupiah(value) {
     return new Intl.NumberFormat("id-ID", {
         style: "currency",
         currency: "IDR",
         maximumFractionDigits: 0
-    }).format(value || 0);
+    }).format(Number(value) || 0);
 }
 
-// NOTIFIKASI
-function notify(message) {
-    const notification = document.getElementById("notification");
+function showToast(message) {
+    const toast = $("toast");
 
-    notification.textContent = message;
-    notification.classList.add("show");
+    if (!toast) return;
 
-    setTimeout(() => {
-        notification.classList.remove("show");
+    toast.textContent = message;
+    toast.classList.add("show");
+
+    clearTimeout(window.toastTimer);
+
+    window.toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
     }, 3000);
 }
 
-// REQUEST API
-async function apiRequest(url, options = {}) {
-    const response = await fetch(url, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            ...options.headers
-        }
-    });
+function extractArray(result) {
+    if (Array.isArray(result)) return result;
 
-    const result = await response.json();
+    if (Array.isArray(result.data)) return result.data;
+    if (Array.isArray(result.produk)) return result.produk;
+    if (Array.isArray(result.kategori)) return result.kategori;
+    if (Array.isArray(result.rows)) return result.rows;
 
-    if (!response.ok || result.success === false) {
-        throw new Error(result.message || "Terjadi kesalahan");
+    if (result.data && Array.isArray(result.data.rows)) {
+        return result.data.rows;
+    }
+
+    return [];
+}
+
+
+// =====================================================
+// 4. REQUEST API
+// =====================================================
+
+async function requestAPI(url, options = {}) {
+    const headers = {
+        Accept: "application/json",
+        ...(options.body
+            ? { "Content-Type": "application/json" }
+            : {}),
+        ...(accessToken
+            ? { Authorization: `Bearer ${accessToken}` }
+            : {}),
+        ...options.headers
+    };
+
+    let response;
+
+    try {
+        response = await fetch(url, {
+            ...options,
+            headers
+        });
+    } catch (error) {
+        throw new Error(
+            "Tidak dapat terhubung ke server. Periksa koneksi dan server."
+        );
+    }
+
+    const result = await response.json().catch(() => ({}));
+
+    if (response.status === 401) {
+        showLogin();
+
+        throw new Error(
+            "Sesi login berakhir atau token tidak valid. Silakan login kembali."
+        );
+    }
+
+    if (response.status === 403) {
+        throw new Error("Anda tidak memiliki izin untuk melakukan tindakan ini.");
+    }
+
+    if (!response.ok || result.success === false || result.status === "error") {
+        throw new Error(
+            result.message || `Terjadi kesalahan HTTP ${response.status}`
+        );
     }
 
     return result;
 }
 
-// NAVIGASI
-function showPage(page) {
-    document.querySelectorAll(".page").forEach(element => {
+
+// =====================================================
+// 5. LOGIN DAN LOGOUT
+// =====================================================
+
+function showLogin() {
+    accessToken = null;
+    currentUser = null;
+
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("user_profile");
+
+    $("appShell").hidden = true;
+    $("loginScreen").hidden = false;
+
+    $("loginPassword").value = "";
+    $("loginError").textContent = "";
+}
+
+function showApp() {
+    $("loginScreen").hidden = true;
+    $("appShell").hidden = false;
+
+    if (currentUser) {
+        const name = currentUser.nama || currentUser.username || "Pengguna";
+
+        $("userName").textContent = name;
+        $("userRole").textContent = currentUser.role || "Pengguna";
+        $("userAvatar").textContent = name.charAt(0).toUpperCase();
+    }
+}
+
+async function login(username, password) {
+    const response = await fetch(`${API.auth}/login`, {
+        method: "POST",
+        headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            username,
+            password
+        })
+    });
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok || !result.access_token) {
+        throw new Error(
+            result.message || "Username atau password salah."
+        );
+    }
+
+    accessToken = result.access_token;
+    currentUser = result.profile || null;
+
+    localStorage.setItem("access_token", accessToken);
+    localStorage.setItem(
+        "user_profile",
+        JSON.stringify(currentUser)
+    );
+
+    showApp();
+
+    await navigate("dashboard");
+}
+
+function logout() {
+    showLogin();
+    showToast("Anda telah keluar dari aplikasi.");
+}
+
+
+// =====================================================
+// 6. NAVIGASI
+// =====================================================
+
+async function navigate(page) {
+    const validPages = [
+        "dashboard",
+        "produk",
+        "kategori",
+        "pelanggan",
+        "pesanan",
+        "pembayaran",
+        "laporan"
+    ];
+
+    if (!validPages.includes(page)) {
+        page = "dashboard";
+    }
+
+    currentPage = page;
+
+    document.querySelectorAll(".page").forEach((element) => {
         element.classList.remove("active");
     });
 
-    document.getElementById(page).classList.add("active");
+    const targetPage = $(`page-${page}`);
 
-    document.querySelectorAll(".nav-link").forEach(button => {
+    if (targetPage) {
+        targetPage.classList.add("active");
+    }
+
+    document.querySelectorAll(".nav-link[data-page]").forEach((button) => {
         button.classList.toggle(
             "active",
             button.dataset.page === page
@@ -61,407 +262,601 @@ function showPage(page) {
 
     const titles = {
         dashboard: "Dashboard",
-        produk: "Manajemen Produk",
-        kategori: "Manajemen Kategori",
-        pelanggan: "Data Pelanggan",
-        pesanan: "Data Pesanan",
+        produk: "Produk",
+        kategori: "Kategori",
+        pelanggan: "Pelanggan",
+        pesanan: "Pesanan",
         pembayaran: "Pembayaran",
-        laporan: "Laporan Penjualan"
+        laporan: "Laporan"
     };
 
-    document.getElementById("page-title").textContent =
-        titles[page] || page;
+    $("pageTitle").textContent = titles[page];
 
-    if (page === "dashboard") loadDashboard();
-    if (page === "produk") loadProduk();
-    if (page === "kategori") loadKategori();
-    if (page === "pelanggan") loadPelanggan();
-    if (page === "pesanan") loadPesanan();
-}
-
-document.querySelectorAll(".nav-link").forEach(button => {
-    button.addEventListener("click", () => {
-        showPage(button.dataset.page);
-    });
-});
-
-// DASHBOARD
-async function loadDashboard() {
     try {
-        const [produk, kategori, pelanggan] = await Promise.all([
-            apiRequest(`${API}/produk`),
-            apiRequest(`${API}/kategori`),
-            apiRequest(`${API}/pelanggan`)
-        ]);
+        if (page === "dashboard") {
+            await loadDashboard();
+        }
 
-        const products = produk.data || [];
-        const categories = kategori.data || [];
-        const customers = pelanggan.data || [];
+        if (page === "produk") {
+            await loadProduk();
+            await loadKategori();
+        }
 
-        document.getElementById("total-produk").textContent =
-            products.length;
-
-        document.getElementById("total-kategori").textContent =
-            categories.length;
-
-        document.getElementById("total-pelanggan").textContent =
-            customers.length;
-
-        document.getElementById("total-stok").textContent =
-            products.reduce((total, item) => total + Number(item.stok || 0), 0);
-
-        const tbody = document.getElementById("dashboard-produk");
-
-        tbody.innerHTML = products.slice(0, 5).map(item => `
-            <tr>
-                <td>${item.id_produk}</td>
-                <td>${escapeHTML(item.nama_produk)}</td>
-                <td>${escapeHTML(item.nama_kategori || "-")}</td>
-                <td>${formatRupiah(item.harga)}</td>
-                <td>${item.stok}</td>
-            </tr>
-        `).join("") || `
-            <tr><td colspan="5">Belum ada produk.</td></tr>
-        `;
+        if (page === "kategori") {
+            await loadKategori();
+        }
 
     } catch (error) {
-        notify(error.message);
+        showToast(error.message);
     }
 }
 
-// MENCEGAH HTML DARI DATA DATABASE DIEKSEKUSI
-function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[char]);
-}
 
-// PRODUK
+// =====================================================
+// 7. DATA PRODUK
+// =====================================================
+
 async function loadProduk() {
-    try {
-        const result = await apiRequest(`${API}/produk`);
+    const tbody = $("produkTable");
 
-        produkData = result.data || [];
-
-        renderProduk(produkData);
-        await loadKategoriOptions();
-
-    } catch (error) {
-        notify(error.message);
-    }
-}
-
-function renderProduk(data) {
-    const tbody = document.getElementById("produk-table");
-
-    tbody.innerHTML = data.map(item => `
+    tbody.innerHTML = `
         <tr>
-            <td>${item.id_produk}</td>
-            <td>${escapeHTML(item.nama_produk)}</td>
-            <td>${escapeHTML(item.nama_kategori || "-")}</td>
-            <td>${formatRupiah(item.harga)}</td>
-            <td>${item.stok}</td>
-            <td>
-                <button
-                    class="action-btn edit-btn"
-                    onclick="editProduk(${item.id_produk})">
-                    Edit
-                </button>
-
-                <button
-                    class="action-btn delete-btn"
-                    onclick="hapusProduk(${item.id_produk})">
-                    Hapus
-                </button>
+            <td colspan="6" class="empty-state">
+                Memuat data produk...
             </td>
         </tr>
-    `).join("") || `
-        <tr><td colspan="6">Belum ada produk.</td></tr>
     `;
-}
 
-// PENCARIAN PRODUK
-document.getElementById("search-produk").addEventListener("input", event => {
-    const keyword = event.target.value.toLowerCase();
-
-    const filtered = produkData.filter(item =>
-        String(item.nama_produk).toLowerCase().includes(keyword)
-    );
-
-    renderProduk(filtered);
-});
-
-// MODAL PRODUK
-function openProductModal() {
-    document.getElementById("produk-form").reset();
-    document.getElementById("id-produk").value = "";
-
-    document.getElementById("modal-title").textContent = "Tambah Produk";
-
-    document.getElementById("product-modal").classList.add("show");
-}
-
-function closeProductModal() {
-    document.getElementById("product-modal").classList.remove("show");
-}
-
-// DROPDOWN KATEGORI
-async function loadKategoriOptions() {
     try {
-        const result = await apiRequest(`${API}/kategori`);
+        const result = await requestAPI(API.produk);
 
-        kategoriData = result.data || [];
+        produkData = extractArray(result);
 
-        const select = document.getElementById("id-kategori");
+        renderProduk(produkData);
+        updateStatistics();
 
-        select.innerHTML = `
-            <option value="">Pilih kategori</option>
+        return produkData;
+
+    } catch (error) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" class="empty-state">
+                    ${escapeHTML(error.message)}
+                </td>
+            </tr>
         `;
 
-        kategoriData.forEach(item => {
-            select.innerHTML += `
-                <option value="${item.id_kategori}">
-                    ${escapeHTML(item.nama_kategori)}
-                </option>
-            `;
-        });
-
-    } catch (error) {
-        notify(error.message);
+        throw error;
     }
 }
 
-// TAMBAH / EDIT PRODUK
-document.getElementById("produk-form").addEventListener("submit", async event => {
+
+// =====================================================
+// 8. TAMPILKAN PRODUK
+// =====================================================
+
+function renderProduk(data) {
+    const tbody = $("produkTable");
+
+    if (!data || data.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" class="empty-state">
+                    Belum ada data produk.
+                </td>
+            </tr>
+        `;
+
+        return;
+    }
+
+    tbody.innerHTML = data.map((produk) => {
+        const id = produk.id_produk;
+        const nama = produk.nama_produk || "-";
+        const kategori = produk.nama_kategori || produk.kategori || "-";
+        const harga = produk.harga || 0;
+        const stok = produk.stok || 0;
+
+        return `
+            <tr>
+                <td>${escapeHTML(id)}</td>
+
+                <td>
+                    <strong>${escapeHTML(nama)}</strong>
+                </td>
+
+                <td>${escapeHTML(kategori)}</td>
+
+                <td>${formatRupiah(harga)}</td>
+
+                <td>${escapeHTML(stok)}</td>
+
+                <td>
+                    <button
+                        class="btn btn-outline"
+                        data-action="edit"
+                        data-id="${escapeHTML(id)}"
+                        type="button"
+                    >
+                        Edit
+                    </button>
+
+                    <button
+                        class="btn btn-outline"
+                        data-action="delete"
+                        data-id="${escapeHTML(id)}"
+                        type="button"
+                    >
+                        Hapus
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+
+// =====================================================
+// 9. FILTER DAN PENCARIAN PRODUK
+// =====================================================
+
+function filterProduk() {
+    const keyword = $("searchProduk").value.toLowerCase().trim();
+    const kategori = $("filterKategori").value;
+
+    const filtered = produkData.filter((produk) => {
+        const nama = String(produk.nama_produk || "").toLowerCase();
+
+        const cocokNama = nama.includes(keyword);
+
+        const cocokKategori =
+            !kategori ||
+            String(produk.id_kategori) === String(kategori);
+
+        return cocokNama && cocokKategori;
+    });
+
+    renderProduk(filtered);
+}
+
+
+// =====================================================
+// 10. DATA KATEGORI
+// =====================================================
+
+async function loadKategori() {
+    const result = await requestAPI(API.kategori);
+
+    kategoriData = extractArray(result);
+
+    renderKategori();
+
+    return kategoriData;
+}
+
+function renderKategori() {
+    const filter = $("filterKategori");
+    const select = $("id_kategori");
+
+    const previousFilter = filter.value;
+    const previousSelect = select.value;
+
+    filter.innerHTML = `
+        <option value="">Semua kategori</option>
+        ${kategoriData.map((kategori) => `
+            <option value="${escapeHTML(kategori.id_kategori)}">
+                ${escapeHTML(kategori.nama_kategori)}
+            </option>
+        `).join("")}
+    `;
+
+    select.innerHTML = `
+        <option value="">Pilih kategori</option>
+        ${kategoriData.map((kategori) => `
+            <option value="${escapeHTML(kategori.id_kategori)}">
+                ${escapeHTML(kategori.nama_kategori)}
+            </option>
+        `).join("")}
+    `;
+
+    filter.value = previousFilter;
+    select.value = previousSelect;
+}
+
+
+// =====================================================
+// 11. STATISTIK DASHBOARD
+// =====================================================
+
+function updateStatistics() {
+    const totalProduk = produkData.length;
+
+    const totalStok = produkData.reduce((total, produk) => {
+        return total + (Number(produk.stok) || 0);
+    }, 0);
+
+    const stokMenipis = produkData.filter((produk) => {
+        return Number(produk.stok) <= 5;
+    }).length;
+
+    $("statProduk").textContent = totalProduk;
+    $("statKategori").textContent = kategoriData.length;
+    $("statStok").textContent = totalStok;
+    $("statMenipis").textContent = stokMenipis;
+}
+
+
+// =====================================================
+// 12. DASHBOARD
+// =====================================================
+
+async function loadDashboard() {
+    const tbody = $("dashboardProduk");
+
+    tbody.innerHTML = `
+        <tr>
+            <td colspan="4" class="empty-state">
+                Memuat data...
+            </td>
+        </tr>
+    `;
+
+    const results = await Promise.all([
+        requestAPI(API.produk),
+        requestAPI(API.kategori)
+    ]);
+
+    produkData = extractArray(results[0]);
+    kategoriData = extractArray(results[1]);
+
+    updateStatistics();
+
+    const latestProducts = produkData.slice(0, 5);
+
+    if (latestProducts.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="4" class="empty-state">
+                    Belum ada produk.
+                </td>
+            </tr>
+        `;
+
+        return;
+    }
+
+    tbody.innerHTML = latestProducts.map((produk) => {
+        return `
+            <tr>
+                <td>
+                    <strong>
+                        ${escapeHTML(produk.nama_produk || "-")}
+                    </strong>
+                </td>
+
+                <td>
+                    ${escapeHTML(
+                        produk.nama_kategori || produk.kategori || "-"
+                    )}
+                </td>
+
+                <td>${formatRupiah(produk.harga)}</td>
+
+                <td>${escapeHTML(produk.stok || 0)}</td>
+            </tr>
+        `;
+    }).join("");
+}
+
+
+// =====================================================
+// 13. MODAL PRODUK
+// =====================================================
+
+function openProdukModal(produk = null) {
+    $("produkForm").reset();
+
+    $("id_produk").value = "";
+
+    if (produk) {
+        $("modalTitle").textContent = "Edit Produk";
+
+        $("id_produk").value = produk.id_produk;
+        $("nama_produk").value = produk.nama_produk || "";
+        $("id_kategori").value = produk.id_kategori || "";
+        $("harga").value = produk.harga || 0;
+        $("stok").value = produk.stok || 0;
+        $("deskripsi").value = produk.deskripsi || "";
+
+    } else {
+        $("modalTitle").textContent = "Tambah Produk";
+    }
+
+    $("produkModal").hidden = false;
+}
+
+function closeProdukModal() {
+    $("produkModal").hidden = true;
+    $("produkForm").reset();
+}
+
+
+// =====================================================
+// 14. TAMBAH DAN EDIT PRODUK
+// =====================================================
+
+async function saveProduk(event) {
     event.preventDefault();
 
-    const id = document.getElementById("id-produk").value;
+    const id = $("id_produk").value;
 
     const data = {
-        id_kategori: document.getElementById("id-kategori").value || null,
-        nama_produk: document.getElementById("nama-produk").value,
-        harga: Number(document.getElementById("harga-produk").value),
-        stok: Number(document.getElementById("stok-produk").value),
-        deskripsi: document.getElementById("deskripsi-produk").value
+        nama_produk: $("nama_produk").value.trim(),
+        harga: Number($("harga").value),
+        stok: Number($("stok").value || 0),
+        id_kategori: $("id_kategori").value
+            ? Number($("id_kategori").value)
+            : null,
+        deskripsi: $("deskripsi").value.trim()
     };
 
+    if (!data.nama_produk) {
+        showToast("Nama produk wajib diisi.");
+        return;
+    }
+
+    if (data.harga <= 0 || !Number.isFinite(data.harga)) {
+        showToast("Harga produk harus lebih dari nol.");
+        return;
+    }
+
+    const button = $("btnSimpan");
+
+    button.disabled = true;
+    button.textContent = "Menyimpan...";
+
     try {
-        await apiRequest(
-            id ? `${API}/produk/${id}` : `${API}/produk`,
-            {
-                method: id ? "PUT" : "POST",
+        if (id) {
+            await requestAPI(`${API.produk}/${id}`, {
+                method: "PUT",
                 body: JSON.stringify(data)
-            }
-        );
+            });
 
-        notify(id ? "Produk berhasil diperbarui" : "Produk berhasil ditambahkan");
+            showToast("Produk berhasil diperbarui.");
 
-        closeProductModal();
+        } else {
+            await requestAPI(API.produk, {
+                method: "POST",
+                body: JSON.stringify(data)
+            });
+
+            showToast("Produk berhasil ditambahkan.");
+        }
+
+        closeProdukModal();
 
         await loadProduk();
-        await loadDashboard();
+
+        await loadKategori();
 
     } catch (error) {
-        notify(error.message);
-    }
-});
+        showToast(error.message);
 
-// EDIT PRODUK
-async function editProduk(id) {
-    try {
-        const result = await apiRequest(`${API}/produk/${id}`);
-        const item = result.data;
-
-        await loadKategoriOptions();
-
-        document.getElementById("id-produk").value = item.id_produk;
-        document.getElementById("nama-produk").value = item.nama_produk;
-        document.getElementById("id-kategori").value = item.id_kategori || "";
-        document.getElementById("harga-produk").value = item.harga;
-        document.getElementById("stok-produk").value = item.stok;
-        document.getElementById("deskripsi-produk").value = item.deskripsi || "";
-
-        document.getElementById("modal-title").textContent = "Edit Produk";
-
-        document.getElementById("product-modal").classList.add("show");
-
-    } catch (error) {
-        notify(error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Simpan Produk";
     }
 }
 
-// HAPUS PRODUK
-async function hapusProduk(id) {
-    if (!confirm("Apakah kamu yakin ingin menghapus produk ini?")) return;
+
+// =====================================================
+// 15. HAPUS PRODUK
+// =====================================================
+
+async function deleteProduk(id) {
+    const confirmed = confirm(
+        "Apakah Anda yakin ingin menghapus produk ini?"
+    );
+
+    if (!confirmed) return;
 
     try {
-        await apiRequest(`${API}/produk/${id}`, {
+        await requestAPI(`${API.produk}/${id}`, {
             method: "DELETE"
         });
 
-        notify("Produk berhasil dihapus");
+        showToast("Produk berhasil dihapus.");
 
         await loadProduk();
-        await loadDashboard();
-
-    } catch (error) {
-        notify(error.message);
-    }
-}
-
-// KATEGORI
-async function loadKategori() {
-    try {
-        const result = await apiRequest(`${API}/kategori`);
-        kategoriData = result.data || [];
-
-        document.getElementById("kategori-table").innerHTML =
-            kategoriData.map(item => `
-                <tr>
-                    <td>${item.id_kategori}</td>
-                    <td>${escapeHTML(item.nama_kategori)}</td>
-                </tr>
-            `).join("") || `
-                <tr><td colspan="2">Belum ada kategori.</td></tr>
-            `;
-
-    } catch (error) {
-        notify(error.message);
-    }
-}
-
-// TAMBAH KATEGORI
-document.getElementById("kategori-form").addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const nama_kategori = document.getElementById("nama-kategori").value;
-
-    try {
-        await apiRequest(`${API}/kategori`, {
-            method: "POST",
-            body: JSON.stringify({ nama_kategori })
-        });
-
-        document.getElementById("kategori-form").reset();
-
-        notify("Kategori berhasil ditambahkan");
 
         await loadKategori();
-        await loadDashboard();
 
     } catch (error) {
-        notify(error.message);
-    }
-});
-
-// PELANGGAN
-async function loadPelanggan() {
-    try {
-        const result = await apiRequest(`${API}/pelanggan`);
-
-        document.getElementById("pelanggan-table").innerHTML =
-            (result.data || []).map(item => `
-                <tr>
-                    <td>${item.id_pelanggan}</td>
-                    <td>${escapeHTML(item.nama)}</td>
-                    <td>${escapeHTML(item.no_hp)}</td>
-                    <td>${escapeHTML(item.alamat || "-")}</td>
-                </tr>
-            `).join("") || `
-                <tr><td colspan="4">Belum ada pelanggan.</td></tr>
-            `;
-
-    } catch (error) {
-        notify(error.message);
+        showToast(error.message);
     }
 }
 
-// PESANAN
-async function loadPesanan() {
-    try {
-        const result = await apiRequest(`${API}/pesanan`);
 
-        document.getElementById("pesanan-table").innerHTML =
-            (result.data || []).map(item => `
-                <tr>
-                    <td>${item.id_pesanan}</td>
-                    <td>${item.id_pelanggan}</td>
-                    <td>${escapeHTML(item.tanggal_pesanan || "-")}</td>
-                    <td>${formatRupiah(item.total_harga)}</td>
-                    <td>${escapeHTML(item.status)}</td>
-                </tr>
-            `).join("") || `
-                <tr><td colspan="5">Belum ada pesanan.</td></tr>
-            `;
+// =====================================================
+// 16. EVENT LISTENER
+// =====================================================
 
-    } catch (error) {
-        notify(error.message);
-    }
-}
+function setupEvents() {
 
-// PEMBAYARAN
-document.getElementById("pembayaran-form").addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const data = {
-        id_pesanan: Number(document.getElementById("bayar-id-pesanan").value),
-        metode: document.getElementById("metode-pembayaran").value,
-        jumlah_bayar: Number(document.getElementById("jumlah-bayar").value)
-    };
-
-    try {
-        await apiRequest(`${API}/pembayaran`, {
-            method: "POST",
-            body: JSON.stringify(data)
+    // Navigasi menu
+    document.querySelectorAll(".nav-link[data-page]").forEach((button) => {
+        button.addEventListener("click", () => {
+            navigate(button.dataset.page);
         });
+    });
 
-        notify("Pembayaran berhasil disimpan");
 
-        document.getElementById("pembayaran-form").reset();
+    // Tombol menuju produk
+    document.querySelectorAll("[data-go]").forEach((button) => {
+        button.addEventListener("click", () => {
+            navigate(button.dataset.go);
+        });
+    });
 
-        await loadPesanan();
 
-    } catch (error) {
-        notify(error.message);
-    }
-});
+    // Login
+    $("loginForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
 
-// LAPORAN
-async function loadLaporan() {
-    const mulai = document.getElementById("tanggal-mulai").value;
-    const akhir = document.getElementById("tanggal-akhir").value;
+        const username = $("loginUsername").value.trim();
+        const password = $("loginPassword").value;
 
-    const params = new URLSearchParams();
+        const button = $("loginButton");
 
-    if (mulai) params.set("tanggal_mulai", mulai);
-    if (akhir) params.set("tanggal_akhir", akhir);
+        button.disabled = true;
+        button.textContent = "Memeriksa...";
 
-    try {
-        const result = await apiRequest(
-            `${API}/laporan/penjualan?${params.toString()}`
-        );
+        $("loginError").textContent = "";
 
-        document.getElementById("laporan-table").innerHTML =
-            (result.data || []).map(item => `
-                <tr>
-                    <td>${escapeHTML(item.tanggal)}</td>
-                    <td>${item.jumlah_transaksi}</td>
-                    <td>${formatRupiah(item.total_penjualan)}</td>
-                </tr>
-            `).join("") || `
-                <tr><td colspan="3">Tidak ada data penjualan.</td></tr>
-            `;
+        try {
+            await login(username, password);
 
-    } catch (error) {
-        notify(error.message);
-    }
+        } catch (error) {
+            $("loginError").textContent = error.message;
+
+        } finally {
+            button.disabled = false;
+            button.textContent = "Masuk";
+        }
+    });
+
+
+    // Logout
+    $("logoutButton").addEventListener("click", logout);
+
+
+    // Tambah produk
+    $("btnTambahProduk").addEventListener("click", async () => {
+        try {
+            await loadKategori();
+            openProdukModal();
+
+        } catch (error) {
+            showToast(error.message);
+        }
+    });
+
+
+    // Tutup modal
+    $("btnCloseModal").addEventListener("click", closeProdukModal);
+    $("btnBatal").addEventListener("click", closeProdukModal);
+
+
+    // Klik area luar modal
+    $("produkModal").addEventListener("click", (event) => {
+        if (event.target === $("produkModal")) {
+            closeProdukModal();
+        }
+    });
+
+
+    // Simpan produk
+    $("produkForm").addEventListener("submit", saveProduk);
+
+
+    // Pencarian
+    $("searchProduk").addEventListener("input", filterProduk);
+
+
+    // Filter kategori
+    $("filterKategori").addEventListener("change", filterProduk);
+
+
+    // Refresh produk
+    $("btnRefresh").addEventListener("click", async () => {
+        try {
+            await loadProduk();
+            await loadKategori();
+
+            showToast("Data berhasil diperbarui.");
+
+        } catch (error) {
+            showToast(error.message);
+        }
+    });
+
+
+    // Edit dan hapus menggunakan event delegation
+    $("produkTable").addEventListener("click", async (event) => {
+        const button = event.target.closest("button[data-action]");
+
+        if (!button) return;
+
+        const id = button.dataset.id;
+        const action = button.dataset.action;
+
+        if (action === "edit") {
+            const produk = produkData.find((item) => {
+                return String(item.id_produk) === String(id);
+            });
+
+            if (!produk) {
+                showToast("Data produk tidak ditemukan.");
+                return;
+            }
+
+            try {
+                await loadKategori();
+                openProdukModal(produk);
+
+            } catch (error) {
+                showToast(error.message);
+            }
+        }
+
+        if (action === "delete") {
+            await deleteProduk(id);
+        }
+    });
+
 }
 
-// MULAI APLIKASI
-document.addEventListener("DOMContentLoaded", () => {
-    loadDashboard();
+
+// =====================================================
+// 17. INISIALISASI APLIKASI
+// =====================================================
+
+document.addEventListener("DOMContentLoaded", async () => {
+
+    // Menampilkan tanggal
+    const todayLabel = $("todayLabel");
+
+    if (todayLabel) {
+        todayLabel.textContent = new Intl.DateTimeFormat("id-ID", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        }).format(new Date());
+    }
+
+    // Memasang event listener
+    setupEvents();
+
+    // Belum login
+    if (!accessToken) {
+        showLogin();
+        return;
+    }
+
+    // Sudah memiliki token
+    showApp();
+
+    // Validasi token sekaligus memuat data awal
+    try {
+        await navigate("dashboard");
+
+    } catch (error) {
+        console.error("Inisialisasi aplikasi gagal:", error);
+
+        if (accessToken) {
+            showToast(error.message);
+        }
+    }
+
 });
